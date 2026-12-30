@@ -81,6 +81,30 @@ public class Result<T> {
         return new Result<>(Status.INTERNAL_ERROR, message, null);
     }
 
+    public static <T> Result<T> failure(Status status) {
+        return new Result<>(status, status.getMessage(), null);
+    }
+
+    public static <T> Result<T> failure(Status status, String message) {
+        return new Result<>(status, message, null);
+    }
+
+    public T getValue() {
+        return data;
+    }
+
+    public boolean isFailure() {
+        return !isSuccess();
+    }
+
+    public boolean isOk() {
+        return isSuccess();
+    }
+
+    public String getError() {
+        return message;
+    }
+
     /**
      * Check if the result is successful
      *

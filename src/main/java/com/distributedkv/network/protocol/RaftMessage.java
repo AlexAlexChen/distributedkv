@@ -31,7 +31,8 @@ public abstract class RaftMessage extends Message {
      * @param groupId The ID of the Raft group
      * @param nodeId The ID of the sending node
      */
-    protected RaftMessage(long term, String groupId, String nodeId) {
+    protected RaftMessage(Type type, long term, String groupId, String nodeId) {
+        super(type, nodeId, null, groupId);
         this.term = term;
         this.groupId = groupId;
         this.nodeId = nodeId;

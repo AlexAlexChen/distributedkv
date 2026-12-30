@@ -129,9 +129,12 @@ public class MVCCStorage {
                 return null;
             }
 
-            // Find the latest version visible at the timestamp
+            // The newest version committed at or before the timestamp
+            // decides visibility: a deleted version (null value) means the
+            // key does not exist, and older versions must not resurrect it.
             for (Version version : versionList) {
-                if (version.isVisibleAt(timestamp)) {
+                if (version.getCommitTimestamp() != null
+                        && !version.getCommitTimestamp().isAfter(timestamp)) {
                     return version.getValue();
                 }
             }
@@ -273,10 +276,10 @@ public class MVCCStorage {
                 versionList.subList(options.getMaxVersionsPerKey(), versionList.size()).clear();
             }
 
-            // If all versions are deleted, remove the key from storage
-            if (versionList.stream().allMatch(Version::isDeleted)) {
-                storage.delete(key);
-            }
+            // Remove the latest value from the underlying engine so the
+            // delete survives restart (versions are rebuilt from the engine
+            // on startup; leaving the value there resurrects the key).
+            storage.delete(key);
         } finally {
             lock.writeLock().unlock();
         }

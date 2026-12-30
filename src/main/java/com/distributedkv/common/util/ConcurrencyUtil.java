@@ -367,4 +367,12 @@ public class ConcurrencyUtil {
             return false;
         }
     }
+
+    public static <T> T getFutureResult(java.util.concurrent.Future<T> future, long timeoutMs) {
+        try {
+            return future.get(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS);
+        } catch (Exception e) {
+            throw new RuntimeException("Future did not complete in time", e);
+        }
+    }
 }

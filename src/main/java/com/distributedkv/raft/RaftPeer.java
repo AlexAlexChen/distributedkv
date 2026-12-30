@@ -297,7 +297,13 @@ public class RaftPeer {
      * @return A future that will complete with the response
      */
     private CompletableFuture<Message> sendRpc(Message request) {
-        return rpcClient.sendRequest(endpoint, request);
+        com.distributedkv.common.Result<Void> sent = rpcClient.sendMessage(request);
+        if (!sent.isSuccess()) {
+            return CompletableFuture.failedFuture(
+                    new IllegalStateException("Failed to send RPC to " + endpoint
+                            + ": " + sent.getMessage()));
+        }
+        return CompletableFuture.completedFuture(request);
     }
 
     /**

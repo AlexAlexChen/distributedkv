@@ -719,7 +719,9 @@ public class ClusterManager {
         }
 
         // Send the message to the leader
-        return client.sendMessage(message);
+        Result<Void> sent = client.sendMessage(message);
+        return sent.isSuccess() ? Result.success(message)
+                : Result.failure(sent.getStatus(), sent.getMessage());
     }
 
     /**

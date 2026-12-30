@@ -28,7 +28,7 @@ public class InstallSnapshotResponseMessage extends RaftMessage {
      */
     public InstallSnapshotResponseMessage(long term, String groupId, String nodeId,
                                          long lastIndex) {
-        super(term, groupId, nodeId);
+        super(Type.RESPONSE_RAFT_INSTALL_SNAPSHOT, term, groupId, nodeId);
         this.lastIndex = lastIndex;
         this.success = true;
         this.errorMessage = null;
@@ -44,7 +44,7 @@ public class InstallSnapshotResponseMessage extends RaftMessage {
      */
     public InstallSnapshotResponseMessage(long term, String groupId, String nodeId,
                                          String errorMessage) {
-        super(term, groupId, nodeId);
+        super(Type.RESPONSE_RAFT_INSTALL_SNAPSHOT, term, groupId, nodeId);
         this.lastIndex = -1;
         this.success = false;
         this.errorMessage = errorMessage;

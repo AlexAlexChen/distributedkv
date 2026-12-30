@@ -25,7 +25,7 @@ public class VoteRequestMessage extends RaftMessage {
      */
     public VoteRequestMessage(long term, String groupId, String nodeId,
                               long lastLogIndex, long lastLogTerm) {
-        super(term, groupId, nodeId);
+        super(Type.REQUEST_RAFT_VOTE, term, groupId, nodeId);
         this.lastLogIndex = lastLogIndex;
         this.lastLogTerm = lastLogTerm;
     }

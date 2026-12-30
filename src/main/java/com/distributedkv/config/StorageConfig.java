@@ -38,6 +38,7 @@ public class StorageConfig {
     private final boolean rocksDbEnableWriteThreadAdaptivity;
     private final String rocksDbWalDir;
     private final int rocksDbWalSizeLimitMb;
+    private final Properties properties;
 
     /**
      * Constructs a StorageConfig from properties
@@ -45,6 +46,7 @@ public class StorageConfig {
      * @param properties the configuration properties
      */
     public StorageConfig(Properties properties) {
+        this.properties = properties;
         String storageType = properties.getProperty("storage.type", "ROCKSDB");
         this.defaultStorageType = StorageType.valueOf(storageType.toUpperCase());
 
@@ -287,5 +289,30 @@ public class StorageConfig {
                 ", rocksDbWalDir='" + rocksDbWalDir + '\'' +
                 ", rocksDbWalSizeLimitMb=" + rocksDbWalSizeLimitMb +
                 '}';
+    }
+
+    public String getDataDir() {
+        return properties.getProperty("storage.data.dir",
+                properties.getProperty("node.data.dir", "data"));
+    }
+    public com.distributedkv.storage.StorageManager.EngineType getEngineType() {
+        return com.distributedkv.storage.StorageManager.EngineType.valueOf(defaultStorageType.name());
+    }
+    public boolean isMvccEnabled() { return enableMVCC; }
+    public Map<String, String> getRocksDBOptions() {
+        Map<String, String> options = new HashMap<>();
+        options.put("maxOpenFiles", Integer.toString(rocksDbMaxOpenFiles));
+        options.put("blockSize", Integer.toString(rocksDbBlockSize));
+        options.put("blockCacheSizeMb", Integer.toString(rocksDbBlockCacheSizeMb));
+        options.put("writeBufferSizeMb", Integer.toString(rocksDbWriteBufferSizeMb));
+        options.put("maxWriteBufferNumber", Integer.toString(rocksDbMaxWriteBufferNumber));
+        options.put("compression", rocksDbCompression);
+        return options;
+    }
+    public com.distributedkv.storage.engines.btree.BPlusTreeEngine.BPlusTreeOptions getBTreeOptions() {
+        return new com.distributedkv.storage.engines.btree.BPlusTreeEngine.BPlusTreeOptions();
+    }
+    public com.distributedkv.storage.mvcc.MVCCStorage.MVCCOptions getMvccOptions() {
+        return new com.distributedkv.storage.mvcc.MVCCStorage.MVCCOptions();
     }
 }

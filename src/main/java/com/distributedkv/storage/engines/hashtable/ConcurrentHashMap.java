@@ -11,7 +11,7 @@ import java.util.Comparator;
  * allowing them to be used as keys in hash maps. It also implements Comparable
  * to allow for ordering byte arrays when needed.
  */
-public class ByteArrayWrapper implements Comparable<ByteArrayWrapper>, Serializable {
+class ByteArrayWrapper implements Comparable<ByteArrayWrapper>, Serializable {
     private static final long serialVersionUID = 1L;
 
     /** The wrapped byte array */

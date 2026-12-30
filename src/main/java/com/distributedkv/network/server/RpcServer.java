@@ -126,6 +126,7 @@ public class RpcServer {
 
             // Register default handlers
             registerDefaultHandlers();
+            requestHandlers.forEach(serverHandler::registerHandler);
 
             // Create and start the Netty server
             nettyServer = new NettyServer(host, port, serverHandler);
@@ -205,7 +206,9 @@ public class RpcServer {
      */
     public void registerHandler(Request.Type type, Function<Request, Response> handler) {
         requestHandlers.put(type, handler);
-        serverHandler.registerHandler(type, handler);
+        if (serverHandler != null) {
+            serverHandler.registerHandler(type, handler);
+        }
         LOGGER.info("Registered handler for request type: " + type);
     }
 
@@ -216,7 +219,9 @@ public class RpcServer {
      */
     public void unregisterHandler(Request.Type type) {
         requestHandlers.remove(type);
-        serverHandler.unregisterHandler(type);
+        if (serverHandler != null) {
+            serverHandler.unregisterHandler(type);
+        }
         LOGGER.info("Unregistered handler for request type: " + type);
     }
 

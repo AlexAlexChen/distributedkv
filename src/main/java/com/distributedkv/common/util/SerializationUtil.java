@@ -360,4 +360,26 @@ public class SerializationUtil {
     public static int sizeOf(Serializable obj) throws IOException {
         return serializeObject(obj).length;
     }
+
+    /** Serializes any Serializable object (alias used by raft/storage layers). */
+    public static byte[] serialize(java.io.Serializable object) {
+        try {
+            return serializeObject(object);
+        } catch (java.io.IOException e) {
+            throw new RuntimeException("Serialization failed", e);
+        }
+    }
+
+    public static byte[] serialize(boolean value) {
+        return new byte[] { (byte) (value ? 1 : 0) };
+    }
+
+    @SuppressWarnings("unchecked")
+    public static <T> T deserialize(byte[] bytes) {
+        try {
+            return (T) deserializeObject(bytes);
+        } catch (Exception e) {
+            throw new RuntimeException("Deserialization failed", e);
+        }
+    }
 }

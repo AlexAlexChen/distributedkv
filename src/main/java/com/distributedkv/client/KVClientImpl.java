@@ -931,6 +931,39 @@ public class KVClientImpl implements KVClient {
     }
 
     @Override
+    public Result<Void> deleteWithinTransaction(String transactionId, String key) {
+        if (transactionId == null) {
+            return Result.failure(Status.INVALID_ARGUMENT, "Transaction ID is null");
+        }
+        if (key == null) {
+            return Result.failure(Status.INVALID_ARGUMENT, "Key is null");
+        }
+
+        Request request = new Request();
+        request.setType(Request.Type.KV);
+
+        KVMessage kvMessage = new KVMessage();
+        kvMessage.setOperation(KVMessage.Operation.DELETE_WITHIN_TRANSACTION);
+        kvMessage.setTransactionId(transactionId);
+        kvMessage.setKey(key);
+
+        request.setKvMessage(kvMessage);
+
+        Result<Response> result = sendRequest(request);
+
+        if (result.isSuccess()) {
+            Response response = result.getValue();
+            if (response.getStatus() == Status.OK) {
+                return Result.success(null);
+            } else {
+                return Result.failure(response.getStatus(), response.getMessage());
+            }
+        } else {
+            return Result.failure(result.getStatus(), result.getMessage());
+        }
+    }
+
+    @Override
     public Result<Map<String, byte[]>> getRange(String startKey, String endKey) {
         if (startKey == null || endKey == null) {
             return Result.failure(Status.INVALID_ARGUMENT, "Start key or end key is null");

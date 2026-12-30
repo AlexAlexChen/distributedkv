@@ -8,7 +8,108 @@ import java.util.HashMap;
 /**
  * Messages for Key-Value operations
  */
-public class KVMessage {
+public class KVMessage implements java.io.Serializable {
+    private static final long serialVersionUID = 1L;
+
+    /** Operations carried by a KVMessage bean (client layer style). */
+    public enum Operation {
+        GET, PUT, DELETE, MULTI, COMPARE, BEGIN, COMMIT, ABORT,
+        OPEN, CLOSE, RENEW, SUBSCRIBE, UNSUBSCRIBE, POLL, SCAN,
+        OPEN_SESSION, CLOSE_SESSION, RENEW_SESSION, MULTI_GET, MULTI_PUT,
+        COMPARE_AND_SET, BEGIN_TRANSACTION, COMMIT_TRANSACTION, ABORT_TRANSACTION,
+        GET_WITHIN_TRANSACTION, PUT_WITHIN_TRANSACTION, DELETE_WITHIN_TRANSACTION,
+        GET_RANGE, GET_BY_PREFIX, POLL_NOTIFICATIONS
+    }
+
+    public enum CommandType {
+        PUT, GET, DELETE
+    }
+
+    /** Raft log command; serializes to the KVStateMachine wire format:
+     *  type byte (PUT=0, GET=1, DELETE=2), key length + key,
+     *  and for PUT value length + value. */
+    public static class Command implements java.io.Serializable {
+        private static final long serialVersionUID = 1L;
+        private final CommandType type;
+        private final String key;
+        private final byte[] value;
+
+        public Command(CommandType type, String key, byte[] value) {
+            this.type = type;
+            this.key = key;
+            this.value = value;
+        }
+
+        public CommandType getType() { return type; }
+        public String getKey() { return key; }
+        public byte[] getValue() { return value; }
+
+        public byte[] serialize() {
+            byte[] keyBytes = key.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            byte typeByte = type == CommandType.PUT ? (byte) 0
+                    : type == CommandType.GET ? (byte) 1 : (byte) 2;
+            int size = 1 + 4 + keyBytes.length
+                    + (type == CommandType.PUT ? 4 + (value == null ? 0 : value.length) : 0);
+            java.nio.ByteBuffer buffer = java.nio.ByteBuffer.allocate(size);
+            buffer.put(typeByte);
+            buffer.putInt(keyBytes.length);
+            buffer.put(keyBytes);
+            if (type == CommandType.PUT) {
+                buffer.putInt(value == null ? 0 : value.length);
+                if (value != null) {
+                    buffer.put(value);
+                }
+            }
+            return buffer.array();
+        }
+    }
+
+    private Operation operation;
+    private String key;
+    private byte[] value;
+    private byte[] expectedValue;
+    private String startKey;
+    private String endKey;
+    private String prefix;
+    private java.util.List<String> keys;
+    private Map<String, byte[]> keyValues;
+    private String sessionId;
+    private String transactionId;
+    private String subscriptionId;
+    private boolean success;
+    private boolean hasNotification;
+
+    public Operation getOperation() { return operation; }
+    public void setOperation(Operation operation) { this.operation = operation; }
+    /** Operation accessor used by KVServer dispatch. */
+    public Operation getType() { return operation; }
+    public String getKey() { return key; }
+    public void setKey(String key) { this.key = key; }
+    public byte[] getValue() { return value; }
+    public void setValue(byte[] value) { this.value = value; }
+    public byte[] getExpectedValue() { return expectedValue; }
+    public void setExpectedValue(byte[] expectedValue) { this.expectedValue = expectedValue; }
+    public String getStartKey() { return startKey; }
+    public void setStartKey(String startKey) { this.startKey = startKey; }
+    public String getEndKey() { return endKey; }
+    public void setEndKey(String endKey) { this.endKey = endKey; }
+    public String getPrefix() { return prefix; }
+    public void setPrefix(String prefix) { this.prefix = prefix; }
+    public java.util.List<String> getKeys() { return keys; }
+    public void setKeys(java.util.List<String> keys) { this.keys = keys; }
+    public Map<String, byte[]> getKeyValues() { return keyValues; }
+    public void setKeyValues(Map<String, byte[]> keyValues) { this.keyValues = keyValues; }
+    public String getSessionId() { return sessionId; }
+    public void setSessionId(String sessionId) { this.sessionId = sessionId; }
+    public String getTransactionId() { return transactionId; }
+    public void setTransactionId(String transactionId) { this.transactionId = transactionId; }
+    public String getSubscriptionId() { return subscriptionId; }
+    public void setSubscriptionId(String subscriptionId) { this.subscriptionId = subscriptionId; }
+    public boolean isSuccess() { return success; }
+    public void setSuccess(boolean success) { this.success = success; }
+    public boolean isHasNotification() { return hasNotification; }
+    public void setHasNotification(boolean hasNotification) { this.hasNotification = hasNotification; }
+
     /**
      * GET request message
      */
@@ -32,7 +133,7 @@ public class KVMessage {
          * @param allowFollowerRead whether to allow reading from followers
          */
         public Get(String sourceNodeId, String destNodeId, String groupId, long timeoutMs, byte[] key, boolean allowFollowerRead) {
-            super(Type.REQUEST_KV_GET, sourceNodeId, destNodeId, groupId, timeoutMs);
+            super(Message.Type.REQUEST_KV_GET, sourceNodeId, destNodeId, groupId, timeoutMs);
             this.key = key;
             this.allowFollowerRead = allowFollowerRead;
         }
@@ -42,7 +143,7 @@ public class KVMessage {
          *
          * @return the key
          */
-        public byte[] getKey() {
+        public byte[] getKeyBytes() {
             return key;
         }
 
@@ -102,7 +203,7 @@ public class KVMessage {
              */
             public Get build() {
                 if (type == null) {
-                    type = Type.REQUEST_KV_GET;
+                    type = Message.Type.REQUEST_KV_GET;
                 }
                 if (key == null) {
                     throw new IllegalStateException("Key must be set");
@@ -192,7 +293,7 @@ public class KVMessage {
          * @param sync whether to sync the write to disk
          */
         public Put(String sourceNodeId, String destNodeId, String groupId, long timeoutMs, byte[] key, byte[] value, boolean sync) {
-            super(Type.REQUEST_KV_PUT, sourceNodeId, destNodeId, groupId, timeoutMs);
+            super(Message.Type.REQUEST_KV_PUT, sourceNodeId, destNodeId, groupId, timeoutMs);
             this.key = key;
             this.value = value;
             this.sync = sync;
@@ -203,7 +304,7 @@ public class KVMessage {
          *
          * @return the key
          */
-        public byte[] getKey() {
+        public byte[] getKeyBytes() {
             return key;
         }
 
@@ -273,7 +374,7 @@ public class KVMessage {
              */
             public Put build() {
                 if (type == null) {
-                    type = Type.REQUEST_KV_PUT;
+                    type = Message.Type.REQUEST_KV_PUT;
                 }
                 if (key == null) {
                     throw new IllegalStateException("Key must be set");
@@ -321,7 +422,7 @@ public class KVMessage {
          * @param sync whether to sync the delete to disk
          */
         public Delete(String sourceNodeId, String destNodeId, String groupId, long timeoutMs, byte[] key, boolean sync) {
-            super(Type.REQUEST_KV_DELETE, sourceNodeId, destNodeId, groupId, timeoutMs);
+            super(Message.Type.REQUEST_KV_DELETE, sourceNodeId, destNodeId, groupId, timeoutMs);
             this.key = key;
             this.sync = sync;
         }
@@ -331,7 +432,7 @@ public class KVMessage {
          *
          * @return the key
          */
-        public byte[] getKey() {
+        public byte[] getKeyBytes() {
             return key;
         }
 
@@ -380,7 +481,7 @@ public class KVMessage {
              */
             public Delete build() {
                 if (type == null) {
-                    type = Type.REQUEST_KV_DELETE;
+                    type = Message.Type.REQUEST_KV_DELETE;
                 }
                 if (key == null) {
                     throw new IllegalStateException("Key must be set");
@@ -430,7 +531,7 @@ public class KVMessage {
          */
         public Scan(String sourceNodeId, String destNodeId, String groupId, long timeoutMs,
                     byte[] startKey, byte[] endKey, int limit) {
-            super(Type.REQUEST_KV_SCAN, sourceNodeId, destNodeId, groupId, timeoutMs);
+            super(Message.Type.REQUEST_KV_SCAN, sourceNodeId, destNodeId, groupId, timeoutMs);
             this.startKey = startKey;
             this.endKey = endKey;
             this.limit = limit;
@@ -525,7 +626,7 @@ public class KVMessage {
              */
             public Scan build() {
                 if (type == null) {
-                    type = Type.REQUEST_KV_SCAN;
+                    type = Message.Type.REQUEST_KV_SCAN;
                 }
                 if (startKey == null) {
                     throw new IllegalStateException("Start key must be set");
@@ -572,7 +673,7 @@ public class KVMessage {
          *
          * @return the key
          */
-        public byte[] getKey() {
+        public byte[] getKeyBytes() {
             return key;
         }
 
@@ -676,7 +777,7 @@ public class KVMessage {
              *
              * @return the key
              */
-            public byte[] getKey() {
+            public byte[] getKeyBytes() {
                 return key;
             }
 
@@ -708,7 +809,7 @@ public class KVMessage {
          */
         public Batch(String sourceNodeId, String destNodeId, String groupId, long timeoutMs,
                     List<Operation> operations, boolean sync) {
-            super(Type.REQUEST_KV_BATCH, sourceNodeId, destNodeId, groupId, timeoutMs);
+            super(Message.Type.REQUEST_KV_BATCH, sourceNodeId, destNodeId, groupId, timeoutMs);
             this.operations = new ArrayList<>(operations);
             this.sync = sync;
         }
@@ -779,7 +880,7 @@ public class KVMessage {
              */
             public Batch build() {
                 if (type == null) {
-                    type = Type.REQUEST_KV_BATCH;
+                    type = Message.Type.REQUEST_KV_BATCH;
                 }
                 if (operations.isEmpty()) {
                     throw new IllegalStateException("No operations added to batch");

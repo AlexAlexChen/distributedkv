@@ -130,11 +130,11 @@ public class KVStateMachine implements StateMachine {
         lock.readLock().lock();
         try {
             if (mvccEnabled) {
-                Transaction tx = mvccStorage.beginTransaction(false);
+                Transaction tx = mvccStorage.beginTransaction(true);
                 try {
                     return tx.get(key);
                 } finally {
-                    tx.commit();
+                    commitQuietly(tx);
                 }
             } else {
                 return storageEngine.get(key);
@@ -153,11 +153,11 @@ public class KVStateMachine implements StateMachine {
 
             Map<byte[], byte[]> data;
             if (mvccEnabled) {
-                Transaction tx = mvccStorage.beginTransaction(false);
+                Transaction tx = mvccStorage.beginTransaction(true);
                 try {
                     data = tx.getAll();
                 } finally {
-                    tx.commit();
+                    commitQuietly(tx);
                 }
             } else {
                 data = storageEngine.getAll();
@@ -255,13 +255,13 @@ public class KVStateMachine implements StateMachine {
         buffer.get(value);
 
         if (mvccEnabled) {
-            Transaction tx = mvccStorage.beginTransaction(true);
+            Transaction tx = mvccStorage.beginTransaction(false);
             try {
                 tx.put(key, value);
                 tx.commit();
             } catch (Exception e) {
                 tx.rollback();
-                throw e;
+                throw new RuntimeException(e);
             }
         } else {
             storageEngine.put(key, value);
@@ -277,13 +277,13 @@ public class KVStateMachine implements StateMachine {
 
         byte[] value;
         if (mvccEnabled) {
-            Transaction tx = mvccStorage.beginTransaction(false);
+            Transaction tx = mvccStorage.beginTransaction(true);
             try {
                 value = tx.get(key);
                 tx.commit();
             } catch (Exception e) {
                 tx.rollback();
-                throw e;
+                throw new RuntimeException(e);
             }
         } else {
             value = storageEngine.get(key);
@@ -299,13 +299,13 @@ public class KVStateMachine implements StateMachine {
 
         boolean result;
         if (mvccEnabled) {
-            Transaction tx = mvccStorage.beginTransaction(true);
+            Transaction tx = mvccStorage.beginTransaction(false);
             try {
                 result = tx.delete(key);
                 tx.commit();
             } catch (Exception e) {
                 tx.rollback();
-                throw e;
+                throw new RuntimeException(e);
             }
         } else {
             result = storageEngine.delete(key);
@@ -373,5 +373,13 @@ public class KVStateMachine implements StateMachine {
         buffer.put(key);
 
         return buffer.array();
+    }
+
+    private void commitQuietly(Transaction tx) {
+        try {
+            tx.commit();
+        } catch (Exception e) {
+            LOGGER.warning("Transaction commit failed: " + e.getMessage());
+        }
     }
 }

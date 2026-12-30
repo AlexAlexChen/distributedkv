@@ -38,7 +38,7 @@ public class ReadIndexRequestMessage extends RaftMessage {
      */
     public ReadIndexRequestMessage(long term, String groupId, String nodeId,
                                  String readId, byte[] key) {
-        super(term, groupId, nodeId);
+        super(Type.REQUEST_RAFT_READ_INDEX, term, groupId, nodeId);
         this.readId = readId;
         this.key = key;
     }

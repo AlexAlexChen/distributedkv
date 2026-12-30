@@ -69,7 +69,7 @@ public class InstallSnapshotRequestMessage extends RaftMessage {
                                         String leaderId, long lastIncludedIndex,
                                         long lastIncludedTerm, long offset,
                                         byte[] data, boolean done, byte[] metadata) {
-        super(term, groupId, nodeId);
+        super(Type.REQUEST_RAFT_INSTALL_SNAPSHOT, term, groupId, nodeId);
         this.leaderId = leaderId;
         this.lastIncludedIndex = lastIncludedIndex;
         this.lastIncludedTerm = lastIncludedTerm;

@@ -11,8 +11,17 @@ import java.util.Map;
 public class Response extends Message {
     private static final long serialVersionUID = 1L;
 
+    /** Status categories used by KVServer dispatch. */
+    public enum Status {
+        OK, ERROR, INVALID_REQUEST
+    }
+
     // The original request ID
-    private final String requestId;
+    private String requestId;
+    private long numericRequestId;
+    private com.distributedkv.common.Status status;
+    private String message;
+    private KVMessage kvMessage;
 
     // Error code (0 means success)
     private final int errorCode;
@@ -26,7 +35,78 @@ public class Response extends Message {
     /**
      * Private constructor used by the builder
      */
-    private Response(Builder builder) {
+    public Response() {
+        super(Message.Type.RESPONSE_SUCCESS, "server", null, null);
+        this.requestId = null;
+        this.errorCode = 0;
+        this.errorMessage = null;
+        this.headers = new HashMap<>();
+        this.status = com.distributedkv.common.Status.OK;
+    }
+
+    public Response(Status status, String message) {
+        super(status == Status.OK ? Message.Type.RESPONSE_SUCCESS : Message.Type.RESPONSE_ERROR,
+                "server", null, null);
+        this.requestId = null;
+        this.errorCode = status == Status.OK ? 0 : 1;
+        this.errorMessage = status == Status.OK ? null : message;
+        this.headers = new HashMap<>();
+        this.status = status == Status.OK ? com.distributedkv.common.Status.OK
+                : status == Status.INVALID_REQUEST
+                        ? com.distributedkv.common.Status.INVALID_REQUEST
+                        : com.distributedkv.common.Status.INTERNAL_ERROR;
+        this.message = message;
+    }
+
+    public Response(com.distributedkv.common.Status status, String message) {
+        super(status.isOk() ? Message.Type.RESPONSE_SUCCESS : Message.Type.RESPONSE_ERROR,
+                "server", null, null);
+        this.requestId = null;
+        this.errorCode = status.getCode();
+        this.errorMessage = status.isOk() ? null : message;
+        this.headers = new HashMap<>();
+        this.status = status;
+        this.message = message;
+    }
+
+    /** Successful GET-style response carrying a value. */
+    public Response(Status status, byte[] value) {
+        this(status, (String) null);
+        this.kvMessage = new KVMessage();
+        this.kvMessage.setValue(value);
+        this.kvMessage.setSuccess(status == Status.OK);
+    }
+
+    public com.distributedkv.common.Status getStatus() {
+        return status != null ? status
+                : com.distributedkv.common.Status.fromCode(errorCode);
+    }
+
+    public void setStatus(com.distributedkv.common.Status status) {
+        this.status = status;
+    }
+
+    public String getMessage() {
+        return message != null ? message : errorMessage;
+    }
+
+    public void setMessage(String message) {
+        this.message = message;
+    }
+
+    public KVMessage getKvMessage() {
+        return kvMessage;
+    }
+
+    public void setKvMessage(KVMessage kvMessage) {
+        this.kvMessage = kvMessage;
+    }
+
+    public long getNumericRequestId() {
+        return numericRequestId;
+    }
+
+    protected Response(Builder builder) {
         super(builder.type, builder.sourceNodeId, builder.destNodeId, builder.groupId);
         this.requestId = builder.requestId;
         this.errorCode = builder.errorCode;
@@ -41,6 +121,15 @@ public class Response extends Message {
      */
     public String getRequestId() {
         return requestId;
+    }
+
+    public void setRequestId(String requestId) {
+        this.requestId = requestId;
+    }
+
+    public void setRequestId(long requestId) {
+        this.numericRequestId = requestId;
+        this.requestId = Long.toString(requestId);
     }
 
     /**
@@ -67,7 +156,7 @@ public class Response extends Message {
      * @return true if the response is successful
      */
     public boolean isSuccess() {
-        return errorCode == 0;
+        return status != null ? status.isOk() : errorCode == 0;
     }
 
     /**
@@ -100,8 +189,8 @@ public class Response extends Message {
         if (isSuccess()) {
             return com.distributedkv.common.Result.success(data);
         } else {
-            Status status = Status.fromCode(errorCode);
-            if (status == Status.UNKNOWN_ERROR && errorCode != 0) {
+            com.distributedkv.common.Status status = com.distributedkv.common.Status.fromCode(errorCode);
+            if (status == com.distributedkv.common.Status.UNKNOWN_ERROR && errorCode != 0) {
                 // Use the error message as is for unknown error codes
                 return com.distributedkv.common.Result.fail(status, errorMessage);
             } else {
@@ -120,8 +209,8 @@ public class Response extends Message {
         if (isSuccess()) {
             return com.distributedkv.common.Result.success();
         } else {
-            Status status = Status.fromCode(errorCode);
-            if (status == Status.UNKNOWN_ERROR && errorCode != 0) {
+            com.distributedkv.common.Status status = com.distributedkv.common.Status.fromCode(errorCode);
+            if (status == com.distributedkv.common.Status.UNKNOWN_ERROR && errorCode != 0) {
                 // Use the error message as is for unknown error codes
                 return com.distributedkv.common.Result.fail(status, errorMessage);
             } else {
@@ -134,7 +223,7 @@ public class Response extends Message {
     public String toString() {
         return "Response{" +
                 "id='" + getId() + '\'' +
-                ", type=" + getType() +
+                ", type=" + getMessageType() +
                 ", requestId='" + requestId + '\'' +
                 ", errorCode=" + errorCode +
                 ", errorMessage='" + errorMessage + '\'' +
@@ -241,7 +330,7 @@ public class Response extends Message {
          * @param message optional additional message
          * @return this builder for chaining
          */
-        public Builder withError(Status status, String message) {
+        public Builder withError(com.distributedkv.common.Status status, String message) {
             this.errorCode = status.getCode();
             this.errorMessage = message != null ? message : status.getMessage();
             return this;
@@ -266,18 +355,8 @@ public class Response extends Message {
          */
         public Response build() {
             if (type == null) {
-                throw new IllegalStateException("Response type must be set");
+                type = Message.Type.RESPONSE_SUCCESS;
             }
-            if (sourceNodeId == null) {
-                throw new IllegalStateException("Source node ID must be set");
-            }
-            if (destNodeId == null) {
-                throw new IllegalStateException("Destination node ID must be set");
-            }
-            if (requestId == null) {
-                throw new IllegalStateException("Request ID must be set");
-            }
-
             return new Response(this);
         }
     }

@@ -25,7 +25,14 @@ public enum Status {
     UNAVAILABLE(18, "Service unavailable"),
     INTERNAL_ERROR(19, "Internal error"),
     PERMISSION_DENIED(20, "Permission denied"),
-    UNAUTHENTICATED(21, "Unauthenticated request");
+    UNAUTHENTICATED(21, "Unauthenticated request"),
+    UNKNOWN(22, "Unknown"),
+    SERVICE_UNAVAILABLE(23, "Service unavailable"),
+    RESOURCE_EXHAUSTED(24, "Resource exhausted"),
+    UNIMPLEMENTED(25, "Unimplemented"),
+    KEY_NOT_FOUND(26, "Key not found"),
+    INVALID_REQUEST(27, "Invalid request"),
+    ERROR(28, "Error");
 
     private final int code;
     private final String message;

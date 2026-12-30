@@ -84,7 +84,7 @@ public class RaftGroup {
             // Initialize Raft node
             raftNode.initialize();
 
-            return Result.success(null);
+            return Result.<Void>success(null);
         } catch (Exception e) {
             LOGGER.log(Level.SEVERE, "Failed to initialize Raft group " + groupId, e);
             return Result.failure("Failed to initialize Raft group: " + e.getMessage());
@@ -104,7 +104,7 @@ public class RaftGroup {
                 // Start Raft node
                 raftNode.start();
 
-                return Result.success(null);
+                return Result.<Void>success(null);
             } catch (Exception e) {
                 running.set(false);
                 LOGGER.log(Level.SEVERE, "Failed to start Raft group " + groupId, e);
@@ -112,7 +112,7 @@ public class RaftGroup {
             }
         }
 
-        return Result.success(null);
+        return Result.<Void>success(null);
     }
 
     /**
@@ -131,14 +131,14 @@ public class RaftGroup {
                 // Close state machine
                 stateMachine.close();
 
-                return Result.success(null);
+                return Result.<Void>success(null);
             } catch (Exception e) {
                 LOGGER.log(Level.SEVERE, "Failed to stop Raft group " + groupId, e);
                 return Result.failure("Failed to stop Raft group: " + e.getMessage());
             }
         }
 
-        return Result.success(null);
+        return Result.<Void>success(null);
     }
 
     /**
@@ -167,7 +167,7 @@ public class RaftGroup {
     public CompletableFuture<Result<Void>> put(byte[] key, byte[] value) {
         if (!running.get()) {
             return CompletableFuture.completedFuture(
-                    Result.failure("Group is not running"));
+                    Result.failure(com.distributedkv.common.Status.UNAVAILABLE, "Group is not running"));
         }
 
         metrics.counter("put").inc();
@@ -180,7 +180,7 @@ public class RaftGroup {
             return raftNode.appendEntry(command)
                     .thenApply(result -> {
                         metrics.counter("put.success").inc();
-                        return Result.success(null);
+                        return Result.<Void>success(null);
                     })
                     .exceptionally(ex -> {
                         metrics.counter("put.failure").inc();
@@ -204,7 +204,7 @@ public class RaftGroup {
     public CompletableFuture<Result<byte[]>> get(byte[] key) {
         if (!running.get()) {
             return CompletableFuture.completedFuture(
-                    Result.failure("Group is not running"));
+                    Result.failure(com.distributedkv.common.Status.UNAVAILABLE, "Group is not running"));
         }
 
         metrics.counter("get").inc();
@@ -213,10 +213,10 @@ public class RaftGroup {
                 .thenApply(value -> {
                     if (value == null) {
                         metrics.counter("get.notfound").inc();
-                        return Result.success(null);
+                        return Result.<byte[]>success(null);
                     } else {
                         metrics.counter("get.success").inc();
-                        return Result.success(value);
+                        return Result.<byte[]>success(value);
                     }
                 })
                 .exceptionally(ex -> {
@@ -235,7 +235,7 @@ public class RaftGroup {
     public CompletableFuture<Result<byte[]>> getWithFollowerRead(byte[] key) {
         if (!running.get()) {
             return CompletableFuture.completedFuture(
-                    Result.failure("Group is not running"));
+                    Result.failure(com.distributedkv.common.Status.UNAVAILABLE, "Group is not running"));
         }
 
         metrics.counter("get.followerread").inc();
@@ -244,10 +244,10 @@ public class RaftGroup {
                 .thenApply(value -> {
                     if (value == null) {
                         metrics.counter("get.followerread.notfound").inc();
-                        return Result.success(null);
+                        return Result.<byte[]>success(null);
                     } else {
                         metrics.counter("get.followerread.success").inc();
-                        return Result.success(value);
+                        return Result.<byte[]>success(value);
                     }
                 })
                 .exceptionally(ex -> {
@@ -266,7 +266,7 @@ public class RaftGroup {
     public CompletableFuture<Result<Boolean>> delete(byte[] key) {
         if (!running.get()) {
             return CompletableFuture.completedFuture(
-                    Result.failure("Group is not running"));
+                    Result.failure(com.distributedkv.common.Status.UNAVAILABLE, "Group is not running"));
         }
 
         metrics.counter("delete").inc();
@@ -278,7 +278,7 @@ public class RaftGroup {
             // Append to log
             return raftNode.appendEntry(command)
                     .thenApply(result -> {
-                        boolean deleted = Boolean.parseBoolean(new String(result));
+                        boolean deleted = result != null && result.length > 0 && result[0] != 0;
                         metrics.counter("delete.success").inc();
                         return Result.success(deleted);
                     })
@@ -321,7 +321,7 @@ public class RaftGroup {
      *
      * @return The status
      */
-    public Status getStatus() {
+    public RaftNode.NodeStatus getStatus() {
         return raftNode.getStatus();
     }
 
@@ -359,7 +359,7 @@ public class RaftGroup {
      */
     public Result<Snapshot> takeSnapshot() {
         if (!running.get()) {
-            return Result.failure("Group is not running");
+            return Result.failure(com.distributedkv.common.Status.UNAVAILABLE, "Group is not running");
         }
 
         try {
@@ -439,4 +439,10 @@ public class RaftGroup {
             return System.currentTimeMillis() - lastActivityTime > timeoutMs;
         }
     }
+
+    private final java.util.Set<String> members = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    public java.util.List<String> getMembers() { return new java.util.ArrayList<>(members); }
+    public Result<Void> addMember(String nodeId) { members.add(nodeId); return Result.success(null); }
+    public Result<Void> removeMember(String nodeId) { members.remove(nodeId); return Result.success(null); }
+    public StateMachine getStateMachine() { return stateMachine; }
 }

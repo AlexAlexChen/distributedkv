@@ -172,8 +172,8 @@ public class StorageManager {
             }
         }
 
-        // TODO: Implement concrete RaftStorage
-        RaftStorage raftStorage = null; // new FileRaftStorage(groupId, raftDataPath);
+        RaftStorage raftStorage =
+                new com.distributedkv.raft.FileRaftStorage(groupId, raftDataPath);
 
         // Store the Raft storage
         raftStorages.put(groupId, raftStorage);
@@ -270,5 +270,13 @@ public class StorageManager {
         mvccStorages.clear();
         transactionManagers.clear();
         raftStorages.clear();
+    }
+
+    public void start() {
+        // Engines are created lazily by createStorageEngine.
+    }
+
+    public void stop() {
+        close();
     }
 }

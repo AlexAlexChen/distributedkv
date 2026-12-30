@@ -749,4 +749,16 @@ public class ShardManager {
         }
         return count;
     }
+
+    public com.distributedkv.common.Result<Void> addShard(Shard shard) {
+        shards.putIfAbsent(shard.getShardId(), shard);
+        return com.distributedkv.common.Result.success(null);
+    }
+
+    public com.distributedkv.common.Status getShardStatus(String shardId) {
+        Shard shard = shards.get(shardId);
+        return shard != null && shard.isActive()
+                ? com.distributedkv.common.Status.OK
+                : com.distributedkv.common.Status.NOT_FOUND;
+    }
 }

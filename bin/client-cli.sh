@@ -7,7 +7,7 @@
 CONFIG_FILE="config/client.conf"
 SERVER="localhost:10000"
 JAVA_OPTS="-Xmx1G"
-JAR_FILE="lib/distributedkv-1.0-SNAPSHOT-all.jar"
+JAR_FILE="${JAR_FILE:-build/libs/distributedkv-1.0-SNAPSHOT-all.jar}"
 MAIN_CLASS="com.distributedkv.client.KVClientCLI"
 
 # Parse command line arguments
@@ -62,3 +62,17 @@ else
     get|put|delete|scan|stats|interactive)
       CMD="$CMD $COMMAND"
       # Add remaining arguments
+      for arg in "$@"; do
+        CMD="$CMD \"$arg\""
+      done
+      ;;
+    *)
+      echo "Unknown command: $COMMAND"
+      echo "Use -h or --help to see available commands"
+      exit 1
+      ;;
+  esac
+fi
+
+# Run the client
+eval $CMD

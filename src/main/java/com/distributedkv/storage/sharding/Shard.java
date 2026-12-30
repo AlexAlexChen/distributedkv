@@ -234,4 +234,11 @@ public class Shard {
                 ", active=" + active +
                 '}';
     }
+
+    public Shard(String shardId, int replicationFactor) {
+        this(shardId, null, null, null, new java.util.HashSet<>());
+    }
+
+    /** The Raft group serving this shard uses the shard ID as group ID. */
+    public String getRaftGroupId() { return shardId; }
 }

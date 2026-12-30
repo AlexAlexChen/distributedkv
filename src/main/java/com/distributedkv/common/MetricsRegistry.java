@@ -21,7 +21,7 @@ public class MetricsRegistry {
     /**
      * Private constructor for singleton
      */
-    private MetricsRegistry() {
+    public MetricsRegistry() {
         // Private constructor to enforce singleton
     }
 
@@ -61,6 +61,18 @@ public class MetricsRegistry {
      */
     public void registerMetrics(Metrics metrics) {
         metricsMap.put(metrics.getName(), metrics);
+    }
+
+    public void registerMetrics(String name, Metrics metrics) {
+        metricsMap.put(name, metrics);
+    }
+
+    /** Returns a merged snapshot metrics instance (name "all"). */
+    public Metrics getMetrics() {
+        Metrics merged = new Metrics("all");
+        metricsMap.forEach((name, m) -> m.getValues().forEach(
+                (k, v) -> merged.put(name + "." + k, v)));
+        return merged;
     }
 
     /**

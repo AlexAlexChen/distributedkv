@@ -20,7 +20,7 @@ public class SnapshotIsolation extends TransactionManager.AbstractTransaction {
     private static final Logger LOGGER = Logger.getLogger(SnapshotIsolation.class.getName());
 
     /** The MVCC storage */
-    private final MVCCStorage storage;
+    private MVCCStorage storage;
 
     /** Read cache for this transaction */
     private final Map<TransactionManager.ByteArrayWrapper, byte[]> readCache = new ConcurrentHashMap<>();
@@ -62,6 +62,7 @@ public class SnapshotIsolation extends TransactionManager.AbstractTransaction {
         if (this.storage != null) {
             throw new IllegalStateException("Storage already set");
         }
+        this.storage = storage;
     }
 
     @Override

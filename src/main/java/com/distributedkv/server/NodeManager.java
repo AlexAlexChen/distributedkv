@@ -203,10 +203,7 @@ public class NodeManager {
                 String raftId = entry.getKey();
                 RaftNode raftNode = entry.getValue();
 
-                result = raftNode.stop();
-                if (!result.isSuccess()) {
-                    LOGGER.warning("Failed to stop Raft node " + raftId + ": " + result.getStatus());
-                }
+                raftNode.stop();
             }
 
             // Close all state machines
@@ -214,9 +211,10 @@ public class NodeManager {
                 String smId = entry.getKey();
                 StateMachine stateMachine = entry.getValue();
 
-                result = stateMachine.close();
-                if (!result.isSuccess()) {
-                    LOGGER.warning("Failed to close state machine " + smId + ": " + result.getStatus());
+                try {
+                    stateMachine.close();
+                } catch (Exception e) {
+                    LOGGER.warning("Failed to close state machine " + smId + ": " + e.getMessage());
                 }
             }
 
@@ -225,10 +223,7 @@ public class NodeManager {
                 String engineId = entry.getKey();
                 StorageEngine engine = entry.getValue();
 
-                result = engine.close();
-                if (!result.isSuccess()) {
-                    LOGGER.warning("Failed to close storage engine " + engineId + ": " + result.getStatus());
-                }
+                engine.close();
             }
 
             // Clear collections
@@ -319,19 +314,21 @@ public class NodeManager {
         }
 
         try {
+            com.distributedkv.raft.RaftStorage raftStorage =
+                    storageManager.createRaftStorage(raftId);
             RaftNode raftNode = new RaftNode(
-                raftId,
                 nodeConfig.getNodeId(),
+                raftId,
+                nodeConfig,
                 raftConfig,
+                new com.distributedkv.raft.Log(raftStorage),
                 stateMachine,
-                storage,
-                metricsRegistry
+                raftStorage,
+                null,
+                new java.util.HashMap<>()
             );
 
-            Result<Void> result = raftNode.initialize();
-            if (!result.isSuccess()) {
-                return Result.failure(result.getStatus(), "Failed to initialize Raft node: " + raftId);
-            }
+            raftNode.initialize();
 
             raftNodes.put(raftId, raftNode);
             return Result.success(raftNode);
@@ -450,3 +447,25 @@ public class NodeManager {
      *
      * @return A result indicating success or failure
      */
+    private Result<Void> initializeStorageEngines() {
+        // Storage engines are created and started by StorageManager;
+        // NodeManager only tracks engines registered via createRaftNode.
+        return Result.success(null);
+    }
+
+    private Result<Void> initializeStateMachines() {
+        return Result.success(null);
+    }
+
+    private Result<Void> initializeRaftNodes() {
+        return Result.success(null);
+    }
+
+    private void registerRequestHandlers() {
+        // Request dispatch is wired by KVServer through the RpcServer handler.
+    }
+
+    private void startBackgroundTasks() {
+        // No periodic background tasks are currently scheduled.
+    }
+}

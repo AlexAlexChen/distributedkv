@@ -1,7 +1,6 @@
 plugins {
     id 'java'
     id 'application'
-    id 'com.google.protobuf' version '0.9.1'
 }
 
 group = 'com.distributedkv'
@@ -50,12 +49,8 @@ dependencies {
     testAnnotationProcessor 'org.openjdk.jmh:jmh-generator-annprocess:1.35'
 }
 
-// For protobuf compilation
-protobuf {
-    protoc {
-        artifact = 'com.google.protobuf:protoc:3.21.7'
-    }
-}
+// No .proto definitions exist in this repo; the wire codec uses Java
+// serialization (see ProtobufCodec), so no protobuf codegen is configured.
 
 application {
     mainClass = 'com.distributedkv.Main'

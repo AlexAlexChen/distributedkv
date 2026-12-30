@@ -500,6 +500,7 @@ public class RaftNode {
 
             if (leaderCommit > log.getCommitIndex()) {
                 log.setCommitIndex(Math.min(leaderCommit, lastNewIndex));
+                asyncApplier.scheduleApply();
             }
 
             return new AppendEntriesResponseMessage(
@@ -771,7 +772,7 @@ public class RaftNode {
             LeaderState currentLeaderState = leaderState.get();
             if (currentLeaderState != null) {
                 if (notification.isSuccess()) {
-                    currentLeaderState.completeRequest(notification.getAppliedIndex(), null);
+                    currentLeaderState.completeRequest(notification.getAppliedIndex(), notification.getResult());
                 } else {
                     currentLeaderState.completeRequestExceptionally(
                             notification.getAppliedIndex(),
@@ -947,8 +948,10 @@ public class RaftNode {
 
             // Set commit index update callback
             newLeaderState.setCommitIndexUpdateCallback(() -> {
-                // Update metrics
                 metrics.gauge("commit_index").set(log.getCommitIndex());
+                // Apply newly committed entries; without this the applier
+                // only ran at startup and writes were never applied.
+                asyncApplier.scheduleApply();
             });
 
             // Update leader state
@@ -1350,12 +1353,12 @@ public class RaftNode {
      *
      * @return The node status
      */
-    public Status getStatus() {
+    public NodeStatus getStatus() {
         Role currentRole = role.get();
         boolean isLeaderNode = currentRole == Role.LEADER;
         String currentLeaderId = leaderId.get();
 
-        return new Status(
+        return new NodeStatus(
                 running.get(),
                 currentRole.toString(),
                 isLeaderNode,
@@ -1365,5 +1368,86 @@ public class RaftNode {
                 log.getLastApplied(),
                 log.getLastIndex(),
                 System.currentTimeMillis() - lastActivityTime.get());
+    }
+
+    /** Snapshot of node state returned by {@link #getStatus()}. */
+    public static class NodeStatus {
+        private final boolean running;
+        private final String role;
+        private final boolean leader;
+        private final String leaderId;
+        private final long currentTerm;
+        private final long commitIndex;
+        private final long lastApplied;
+        private final long lastIndex;
+        private final long idleMs;
+
+        public NodeStatus(boolean running, String role, boolean leader, String leaderId,
+                          long currentTerm, long commitIndex, long lastApplied,
+                          long lastIndex, long idleMs) {
+            this.running = running;
+            this.role = role;
+            this.leader = leader;
+            this.leaderId = leaderId;
+            this.currentTerm = currentTerm;
+            this.commitIndex = commitIndex;
+            this.lastApplied = lastApplied;
+            this.lastIndex = lastIndex;
+            this.idleMs = idleMs;
+        }
+
+        public boolean isRunning() { return running; }
+        public String getRole() { return role; }
+        public boolean isLeader() { return leader; }
+        public String getLeaderId() { return leaderId; }
+        public long getCurrentTerm() { return currentTerm; }
+        public long getCommitIndex() { return commitIndex; }
+        public long getLastApplied() { return lastApplied; }
+        public long getLastIndex() { return lastIndex; }
+        public long getIdleMs() { return idleMs; }
+    }
+
+    /** Handles a client request routed to this node (NodeManager dispatch). */
+    public com.distributedkv.network.protocol.Response handleRequest(
+            com.distributedkv.network.protocol.Request request) {
+        com.distributedkv.network.protocol.KVMessage kv = request.getKvMessage();
+        if (kv == null || kv.getKey() == null) {
+            return new com.distributedkv.network.protocol.Response(
+                    com.distributedkv.common.Status.INVALID_ARGUMENT, "Missing KV payload");
+        }
+        byte[] key = kv.getKey().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        try {
+            switch (kv.getOperation()) {
+                case PUT: {
+                    appendEntry(com.distributedkv.raft.KVStateMachine.createPutCommand(key, kv.getValue()))
+                            .get(5, java.util.concurrent.TimeUnit.SECONDS);
+                    return new com.distributedkv.network.protocol.Response(
+                            com.distributedkv.network.protocol.Response.Status.OK, "Value successfully set");
+                }
+                case DELETE: {
+                    appendEntry(com.distributedkv.raft.KVStateMachine.createDeleteCommand(key))
+                            .get(5, java.util.concurrent.TimeUnit.SECONDS);
+                    return new com.distributedkv.network.protocol.Response(
+                            com.distributedkv.network.protocol.Response.Status.OK, "Value successfully deleted");
+                }
+                case GET: {
+                    byte[] value = readWithReadIndex(key)
+                            .get(5, java.util.concurrent.TimeUnit.SECONDS);
+                    if (value == null) {
+                        return new com.distributedkv.network.protocol.Response(
+                                com.distributedkv.common.Status.NOT_FOUND, "Key not found");
+                    }
+                    return new com.distributedkv.network.protocol.Response(
+                            com.distributedkv.network.protocol.Response.Status.OK, value);
+                }
+                default:
+                    return new com.distributedkv.network.protocol.Response(
+                            com.distributedkv.common.Status.INVALID_ARGUMENT,
+                            "Unsupported operation: " + kv.getOperation());
+            }
+        } catch (Exception e) {
+            return new com.distributedkv.network.protocol.Response(
+                    com.distributedkv.common.Status.INTERNAL_ERROR, e.getMessage());
+        }
     }
 }

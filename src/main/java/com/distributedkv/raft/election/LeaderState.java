@@ -398,12 +398,11 @@ public class LeaderState {
                     // This entry can be committed
                     log.setCommitIndex(i);
 
-                    // Complete the pending request if any
-                    CompletableFuture<byte[]> future = pendingRequests.remove(i);
-                    if (future != null) {
-                        // The request will be completed when the entry is applied
-                        // to the state machine by the async applier
-                    }
+                    // The pending request stays registered; it is completed
+                    // by completeRequest() when the async applier applies
+                    // the entry (via RaftNode.handleAsyncApplyNotification).
+                    // Previously the future was removed here without being
+                    // completed, so every client write hung forever.
                 }
             }
 

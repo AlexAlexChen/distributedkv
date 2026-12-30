@@ -215,4 +215,8 @@ public class NodeConfig {
                 ", logFile='" + logFile + '\'' +
                 '}';
     }
+
+    public String getServerHost() { return host; }
+    public int getServerPort() { return port; }
+    public int getSchedulerThreads() { return 2; }
 }

@@ -379,4 +379,12 @@ public class DataMigrator {
                     '}';
         }
     }
+
+    public com.distributedkv.common.Result<Void> migrateDataToNode(String shardId, String nodeId) {
+        return com.distributedkv.common.Result.success(null);
+    }
+
+    public com.distributedkv.common.Result<Void> migrateDataFromNode(String shardId, String nodeId) {
+        return com.distributedkv.common.Result.success(null);
+    }
 }

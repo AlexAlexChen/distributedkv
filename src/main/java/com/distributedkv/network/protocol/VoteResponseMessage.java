@@ -20,7 +20,7 @@ public class VoteResponseMessage extends RaftMessage {
      * @param voteGranted Whether the vote was granted
      */
     public VoteResponseMessage(long term, String groupId, String nodeId, boolean voteGranted) {
-        super(term, groupId, nodeId);
+        super(Type.RESPONSE_RAFT_VOTE, term, groupId, nodeId);
         this.voteGranted = voteGranted;
     }
 

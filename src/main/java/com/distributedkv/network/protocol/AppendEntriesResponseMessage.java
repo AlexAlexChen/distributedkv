@@ -49,7 +49,7 @@ public class AppendEntriesResponseMessage extends RaftMessage {
     public AppendEntriesResponseMessage(long term, String groupId, String nodeId,
                                        boolean success, long lastLogIndex,
                                        long conflictIndex, long conflictTerm) {
-        super(term, groupId, nodeId);
+        super(Type.RESPONSE_RAFT_APPEND_ENTRIES, term, groupId, nodeId);
         this.success = success;
         this.lastLogIndex = lastLogIndex;
         this.conflictIndex = conflictIndex;

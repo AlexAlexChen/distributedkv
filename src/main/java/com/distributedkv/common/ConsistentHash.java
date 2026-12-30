@@ -356,4 +356,16 @@ public class ConsistentHash<T> {
             lock.writeLock().unlock();
         }
     }
+
+    public ConsistentHash(int numberOfVirtualNodes, java.util.Collection<T> nodes) {
+        this(numberOfVirtualNodes);
+        if (nodes != null) {
+            addNodes(nodes);
+        }
+    }
+
+    public void add(T node) { addNode(node); }
+    public void remove(T node) { removeNode(node); }
+    public T get(String key) { return getNode(key); }
+    public java.util.List<T> getNextN(String key, int count) { return getNodes(key, count); }
 }

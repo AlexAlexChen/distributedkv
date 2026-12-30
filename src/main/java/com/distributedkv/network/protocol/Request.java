@@ -8,7 +8,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * Base class for request messages
  */
-public abstract class Request extends Message {
+public class Request extends Message {
     private static final long serialVersionUID = 1L;
 
     // Static counter for generating sequence numbers
@@ -26,6 +26,71 @@ public abstract class Request extends Message {
     // Future for waiting on the response
     private transient CompletableFuture<Response> responseFuture;
 
+    /** Request categories used by the client/server dispatch layers. */
+    public enum Type {
+        KV, KV_REQUEST, ADMIN_REQUEST, PING, STATUS, RAFT
+    }
+
+    private Type requestType;
+    private KVMessage kvMessage;
+    private long requestId;
+    private String key;
+    private String raftGroupId;
+
+    /** Creates an empty request; populate via setters (client layer style). */
+    public Request() {
+        super(Message.Type.REQUEST_KV_GET, "client", null, null);
+        this.sequenceNumber = sequenceCounter.incrementAndGet();
+        this.timeoutMs = 5000;
+        this.headers = new HashMap<>();
+        this.responseFuture = new CompletableFuture<>();
+    }
+
+    public Type getType() {
+        return requestType;
+    }
+
+    public void setType(Type requestType) {
+        this.requestType = requestType;
+    }
+
+    public KVMessage getKvMessage() {
+        return kvMessage;
+    }
+
+    public void setKvMessage(KVMessage kvMessage) {
+        this.kvMessage = kvMessage;
+    }
+
+    /** The embedded KV payload (KVServer dispatch style). */
+    public KVMessage getMessage() {
+        return kvMessage;
+    }
+
+    public long getRequestId() {
+        return requestId;
+    }
+
+    public void setRequestId(long requestId) {
+        this.requestId = requestId;
+    }
+
+    public String getKey() {
+        return key != null ? key : (kvMessage != null ? kvMessage.getKey() : null);
+    }
+
+    public void setKey(String key) {
+        this.key = key;
+    }
+
+    public String getRaftGroupId() {
+        return raftGroupId;
+    }
+
+    public void setRaftGroupId(String raftGroupId) {
+        this.raftGroupId = raftGroupId;
+    }
+
     /**
      * Create a new request
      *
@@ -35,7 +100,7 @@ public abstract class Request extends Message {
      * @param groupId the group identifier
      * @param timeoutMs the request timeout in milliseconds
      */
-    protected Request(Type type, String sourceNodeId, String destNodeId, String groupId, long timeoutMs) {
+    protected Request(Message.Type type, String sourceNodeId, String destNodeId, String groupId, long timeoutMs) {
         super(type, sourceNodeId, destNodeId, groupId);
         this.sequenceNumber = sequenceCounter.incrementAndGet();
         this.timeoutMs = timeoutMs;
@@ -53,7 +118,7 @@ public abstract class Request extends Message {
      * @param groupId the group identifier
      * @param timeoutMs the request timeout in milliseconds
      */
-    protected Request(String id, Type type, String sourceNodeId, String destNodeId, String groupId, long timeoutMs) {
+    protected Request(String id, Message.Type type, String sourceNodeId, String destNodeId, String groupId, long timeoutMs) {
         super(id, type, sourceNodeId, destNodeId, groupId);
         this.sequenceNumber = sequenceCounter.incrementAndGet();
         this.timeoutMs = timeoutMs;
@@ -151,7 +216,7 @@ public abstract class Request extends Message {
      */
     public Response createSuccessResponse() {
         return new Response.Builder()
-                .withType(Type.RESPONSE_SUCCESS)
+                .withType(Message.Type.RESPONSE_SUCCESS)
                 .withSourceNodeId(getDestNodeId())
                 .withDestNodeId(getSourceNodeId())
                 .withGroupId(getGroupId())
@@ -168,7 +233,7 @@ public abstract class Request extends Message {
      */
     public Response createErrorResponse(int errorCode, String errorMessage) {
         return new Response.Builder()
-                .withType(Type.RESPONSE_ERROR)
+                .withType(Message.Type.RESPONSE_ERROR)
                 .withSourceNodeId(getDestNodeId())
                 .withDestNodeId(getSourceNodeId())
                 .withGroupId(getGroupId())
@@ -182,7 +247,7 @@ public abstract class Request extends Message {
      * Builder class for creating requests
      */
     public static class Builder<T extends Builder<T>> {
-        protected Type type;
+        protected Message.Type type;
         protected String sourceNodeId;
         protected String destNodeId;
         protected String groupId;
@@ -196,7 +261,7 @@ public abstract class Request extends Message {
          * @return this builder for chaining
          */
         @SuppressWarnings("unchecked")
-        public T withType(Type type) {
+        public T withType(Message.Type type) {
             this.type = type;
             return (T) this;
         }

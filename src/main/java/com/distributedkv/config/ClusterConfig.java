@@ -24,6 +24,7 @@ public class ClusterConfig {
     private final int maxRebalanceTasks;
     private final int rebalanceBatchSize;
     private final long rebalanceThrottleBytesPerSec;
+    private final Properties properties;
 
     /**
      * Constructs a ClusterConfig from properties
@@ -49,6 +50,7 @@ public class ClusterConfig {
         this.rebalanceThreshold = Double.parseDouble(properties.getProperty("cluster.rebalance.threshold", "0.1"));
         this.maxRebalanceTasks = Integer.parseInt(properties.getProperty("cluster.max.rebalance.tasks", "2"));
         this.rebalanceBatchSize = Integer.parseInt(properties.getProperty("cluster.rebalance.batch.size", "1000"));
+        this.properties = properties;
         this.rebalanceThrottleBytesPerSec = Long.parseLong(
                 properties.getProperty("cluster.rebalance.throttle.bytes.per.sec", "10485760"));
     }
@@ -197,5 +199,49 @@ public class ClusterConfig {
                 ", rebalanceBatchSize=" + rebalanceBatchSize +
                 ", rebalanceThrottleBytesPerSec=" + rebalanceThrottleBytesPerSec +
                 '}';
+    }
+
+    public int getNumVirtualNodes() { return virtualNodesPerNode; }
+    public int getVirtualNodesCount() { return virtualNodesPerNode; }
+    public int getNumShards() { return shardCount; }
+    public long getHealthCheckIntervalMs() {
+        return Long.parseLong(properties.getProperty("cluster.health.check.interval.ms", "5000"));
+    }
+    public long getRebalanceIntervalMs() {
+        return Long.parseLong(properties.getProperty("cluster.rebalance.interval.ms", "60000"));
+    }
+    public int getMaxShardsPerNode() {
+        return Integer.parseInt(properties.getProperty("cluster.max.shards.per.node", "1024"));
+    }
+    /** Node IDs aligned by index with seed nodes; cluster.node.ids overrides. */
+    public java.util.List<String> getNodeIds() {
+        String ids = properties.getProperty("cluster.node.ids");
+        if (ids != null && !ids.trim().isEmpty()) {
+            return java.util.Arrays.stream(ids.split(",")).map(String::trim)
+                    .filter(s -> !s.isEmpty()).collect(java.util.stream.Collectors.toList());
+        }
+        java.util.List<String> result = new java.util.ArrayList<>();
+        for (int i = 0; i < seedNodes.size(); i++) {
+            result.add("node" + (i + 1));
+        }
+        return result;
+    }
+    public String getNodeEndpoint(String nodeId) {
+        int idx = getNodeIds().indexOf(nodeId);
+        return idx >= 0 && idx < seedNodes.size() ? seedNodes.get(idx) : null;
+    }
+    public java.util.List<NodeConfig> getNodes() {
+        java.util.List<NodeConfig> nodes = new java.util.ArrayList<>();
+        java.util.List<String> ids = getNodeIds();
+        for (int i = 0; i < seedNodes.size(); i++) {
+            String endpoint = seedNodes.get(i);
+            int colon = endpoint.lastIndexOf(':');
+            Properties p = new Properties();
+            p.setProperty("node.id", i < ids.size() ? ids.get(i) : "node" + (i + 1));
+            p.setProperty("node.host", colon > 0 ? endpoint.substring(0, colon) : endpoint);
+            p.setProperty("node.port", colon > 0 ? endpoint.substring(colon + 1) : "10000");
+            nodes.add(new NodeConfig(p));
+        }
+        return nodes;
     }
 }

@@ -248,4 +248,10 @@ public class RaftConfig {
                 ", followerReadLeaseDurationMs=" + followerReadLeaseDurationMs +
                 '}';
     }
+
+    public int getMaxBatchSize() { return applyBatchSize; }
+    public long getMaxStalenessMs() { return followerReadTimeoutMs; }
+    public long getSnapshotIntervalMs() { return snapshotIntervalSeconds * 1000L; }
+    public long getLogCompactionCheckIntervalMs() { return 60000L; }
+    public long getHealthCheckIntervalMs() { return 5000L; }
 }

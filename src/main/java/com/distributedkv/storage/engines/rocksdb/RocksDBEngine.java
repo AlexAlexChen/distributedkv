@@ -187,7 +187,7 @@ public class RocksDBEngine implements StorageEngine {
         }
 
         if (getBooleanOption("enable_statistics", false)) {
-            dbOptions.setStatistics();
+            dbOptions.setStatistics(new org.rocksdb.Statistics());
         }
 
         dbOptions.setDelayedWriteRate(getLongOption("delayed_write_rate", 16 * 1024 * 1024));
@@ -221,7 +221,7 @@ public class RocksDBEngine implements StorageEngine {
         // Set cache size
         long blockCacheSize = getLongOption("block_cache_size", 64 * 1024 * 1024);
         if (blockCacheSize > 0) {
-            tableConfig.setBlockCache(org.rocksdb.Cache.createLRUCache(blockCacheSize));
+            tableConfig.setBlockCache(new org.rocksdb.LRUCache(blockCacheSize));
         }
 
         // Set bloom filter
@@ -285,7 +285,7 @@ public class RocksDBEngine implements StorageEngine {
             case "zlib":
                 return CompressionType.ZLIB_COMPRESSION;
             case "bzip2":
-                return CompressionType.BZip2_COMPRESSION;
+                return CompressionType.BZLIB2_COMPRESSION;
             case "lz4":
                 return CompressionType.LZ4_COMPRESSION;
             case "lz4hc":
@@ -398,7 +398,7 @@ public class RocksDBEngine implements StorageEngine {
 
         try {
             return db.get(defaultColumnFamily, readOptions, key);
-        } catch (RocksDBException e) {
+        } catch (Exception e) {
             LOGGER.log(Level.WARNING, "Failed to get key", e);
             return null;
         }
@@ -410,7 +410,7 @@ public class RocksDBEngine implements StorageEngine {
 
         try {
             db.put(defaultColumnFamily, writeOptions, key, value);
-        } catch (RocksDBException e) {
+        } catch (Exception e) {
             LOGGER.log(Level.WARNING, "Failed to put key", e);
             throw new RuntimeException("Failed to put key", e);
         }
@@ -425,7 +425,7 @@ public class RocksDBEngine implements StorageEngine {
                 batch.put(defaultColumnFamily, entry.getKey(), entry.getValue());
             }
             db.write(batchWriteOptions, batch);
-        } catch (RocksDBException e) {
+        } catch (Exception e) {
             LOGGER.log(Level.WARNING, "Failed to put batch", e);
             throw new RuntimeException("Failed to put batch", e);
         }
@@ -445,7 +445,7 @@ public class RocksDBEngine implements StorageEngine {
             // Delete the key
             db.delete(defaultColumnFamily, writeOptions, key);
             return true;
-        } catch (RocksDBException e) {
+        } catch (Exception e) {
             LOGGER.log(Level.WARNING, "Failed to delete key", e);
             return false;
         }
@@ -460,7 +460,7 @@ public class RocksDBEngine implements StorageEngine {
                 batch.delete(defaultColumnFamily, key);
             }
             db.write(batchWriteOptions, batch);
-        } catch (RocksDBException e) {
+        } catch (Exception e) {
             LOGGER.log(Level.WARNING, "Failed to delete batch", e);
             throw new RuntimeException("Failed to delete batch", e);
         }
@@ -473,7 +473,7 @@ public class RocksDBEngine implements StorageEngine {
         try {
             byte[] value = db.get(defaultColumnFamily, readOptions, key);
             return value != null;
-        } catch (RocksDBException e) {
+        } catch (Exception e) {
             LOGGER.log(Level.WARNING, "Failed to check key existence", e);
             return false;
         }
@@ -552,7 +552,7 @@ public class RocksDBEngine implements StorageEngine {
                 byte[] key = iter.key();
                 byte[] value = iter.value();
                 iter.next();
-                return new AbstractMap.SimpleImmutableEntry<>(key, value);
+                return new java.util.AbstractMap.SimpleImmutableEntry<>(key, value);
             }
         };
     }
@@ -615,11 +615,12 @@ public class RocksDBEngine implements StorageEngine {
             // Use RocksDB's GetApproximateSizes method
             long[] sizes = db.getApproximateSizes(
                     defaultColumnFamily,
-                    new Range[] { new Range(new byte[0], new byte[] { (byte) 0xFF }) },
+                    java.util.Collections.singletonList(
+                            new Range(new byte[0], new byte[] { (byte) 0xFF })),
                     org.rocksdb.SizeApproximationFlag.INCLUDE_FILES);
 
             return sizes[0];
-        } catch (RocksDBException e) {
+        } catch (Exception e) {
             LOGGER.log(Level.WARNING, "Failed to get approximate size", e);
 
             // Fall back to counting entries
@@ -686,7 +687,7 @@ public class RocksDBEngine implements StorageEngine {
 
         try {
             db.flush(flushOptions);
-        } catch (RocksDBException e) {
+        } catch (Exception e) {
             LOGGER.log(Level.WARNING, "Failed to flush database", e);
             throw e;
         }
@@ -793,10 +794,9 @@ public class RocksDBEngine implements StorageEngine {
          * @param end The end key
          */
         public Range(byte[] start, byte[] end) {
-            super(start, end);
+            super(new org.rocksdb.Slice(start), new org.rocksdb.Slice(end));
         }
     }
-}
 
     @Override
     public Iterator<Map.Entry<byte[], byte[]>> rangeIterator(byte[] startKey, byte[] endKey) {
@@ -823,5 +823,8 @@ public class RocksDBEngine implements StorageEngine {
                 byte[] key = iter.key();
                 byte[] value = iter.value();
                 iter.next();
-                return new AbstractMap.SimpleImmutableEntry<>(key, value);
+                return new java.util.AbstractMap.SimpleImmutableEntry<>(key, value);
             }
+        };
+    }
+}

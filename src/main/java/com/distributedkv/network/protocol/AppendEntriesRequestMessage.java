@@ -44,7 +44,7 @@ public class AppendEntriesRequestMessage extends RaftMessage {
     public AppendEntriesRequestMessage(long term, String groupId, String nodeId,
                                       String leaderId, long prevLogIndex, long prevLogTerm,
                                       List<LogEntry> entries, long leaderCommit) {
-        super(term, groupId, nodeId);
+        super(Type.REQUEST_RAFT_APPEND_ENTRIES, term, groupId, nodeId);
         this.leaderId = leaderId;
         this.prevLogIndex = prevLogIndex;
         this.prevLogTerm = prevLogTerm;

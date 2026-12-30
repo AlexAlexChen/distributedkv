@@ -10,7 +10,8 @@ PORT=""
 JAVA_OPTS="-Xmx2G -Xms1G -XX:+UseG1GC"
 LOG_DIR="logs"
 MAIN_CLASS="com.distributedkv.Main"
-JAR_FILE="lib/distributedkv-1.0-SNAPSHOT-all.jar"
+EXTRA_ARGS=""
+JAR_FILE="${JAR_FILE:-build/libs/distributedkv-1.0-SNAPSHOT-all.jar}"
 
 # Parse command line arguments
 while [[ $# -gt 0 ]]; do
@@ -46,6 +47,10 @@ while [[ $# -gt 0 ]]; do
       echo "  -h, --help           Show this help message"
       exit 0
       ;;
+    --data-dir|--seed-nodes|--node-ids|--shards|--replication|--storage-type|--host)
+      EXTRA_ARGS="$EXTRA_ARGS $1 $2"
+      shift 2
+      ;;
     *)
       echo "Unknown option: $1"
       echo "Use -h or --help to see available options"
@@ -68,6 +73,7 @@ fi
 if [ -n "$PORT" ]; then
   CMD="$CMD -p $PORT"
 fi
+CMD="$CMD$EXTRA_ARGS"
 
 # Get timestamp for log file name
 TIMESTAMP=$(date "+%Y%m%d-%H%M%S")

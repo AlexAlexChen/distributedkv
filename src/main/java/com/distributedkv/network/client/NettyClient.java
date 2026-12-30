@@ -291,7 +291,7 @@ public class NettyClient {
      * @param response The response message
      */
     private void handleResponse(Response response) {
-        long requestId = response.getRequestId();
+        long requestId = response.getNumericRequestId();
         CompletableFuture<Response> future = pendingRequests.remove(requestId);
 
         if (future != null) {

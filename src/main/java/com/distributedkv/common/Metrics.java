@@ -32,6 +32,56 @@ public class Metrics {
         this.name = name;
     }
 
+    public Metrics() {
+        this.name = "default";
+    }
+
+    private final Map<String, Object> values = new ConcurrentHashMap<>();
+
+    /** Stores an arbitrary metric value (used by client/server collectors). */
+    public void put(String key, Object value) {
+        if (value != null) {
+            values.put(key, value);
+        }
+    }
+
+    public Map<String, Object> getValues() {
+        return values;
+    }
+
+    /** Handle-style counter access used across the raft layer. */
+    public CounterHandle counter(String key) {
+        return new CounterHandle(key);
+    }
+
+    /** Handle-style histogram access used across the raft layer. */
+    public GaugeHandle gauge(String key) {
+        return new GaugeHandle(key);
+    }
+
+    public class GaugeHandle {
+        private final String key;
+        private GaugeHandle(String key) { this.key = key; }
+        public void set(long value) { setGauge(key, value); }
+    }
+
+    public HistogramHandle histogram(String key) {
+        return new HistogramHandle(key);
+    }
+
+    public class CounterHandle {
+        private final String key;
+        private CounterHandle(String key) { this.key = key; }
+        public void inc() { incrementCounter(key); }
+        public void inc(long amount) { incrementCounter(key, amount); }
+    }
+
+    public class HistogramHandle {
+        private final String key;
+        private HistogramHandle(String key) { this.key = key; }
+        public void update(long value) { recordHistogram(key, value); }
+    }
+
     /**
      * Get the name of this metrics collection
      *

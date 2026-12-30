@@ -25,6 +25,7 @@ public abstract class Message implements Serializable {
         REQUEST_RAFT_INSTALL_SNAPSHOT,
         REQUEST_RAFT_TRANSFER_LEADERSHIP,
         REQUEST_RAFT_READ_INDEX,
+        REQUEST_RAFT_FOLLOWER_READ,
         REQUEST_RAFT_HEARTBEAT,
         REQUEST_MEMBERSHIP_JOIN,
         REQUEST_MEMBERSHIP_LEAVE,
@@ -41,6 +42,8 @@ public abstract class Message implements Serializable {
         RESPONSE_RAFT_APPEND_ENTRIES,
         RESPONSE_RAFT_INSTALL_SNAPSHOT,
         RESPONSE_RAFT_READ_INDEX,
+        RESPONSE_RAFT_FOLLOWER_READ,
+        RESPONSE_RAFT_ASYNC_APPLY,
         RESPONSE_MEMBERSHIP_STATUS,
         RESPONSE_SHARD_INFO
     }
@@ -112,7 +115,7 @@ public abstract class Message implements Serializable {
      *
      * @return the message type
      */
-    public Type getType() {
+    public Type getMessageType() {
         return type;
     }
 
@@ -158,7 +161,7 @@ public abstract class Message implements Serializable {
      * @return true if this is a request message
      */
     public boolean isRequest() {
-        return type.name().startsWith("REQUEST_");
+        return type != null && type.name().startsWith("REQUEST_");
     }
 
     /**
@@ -167,7 +170,7 @@ public abstract class Message implements Serializable {
      * @return true if this is a response message
      */
     public boolean isResponse() {
-        return type.name().startsWith("RESPONSE_");
+        return type != null && type.name().startsWith("RESPONSE_");
     }
 
     /**
@@ -176,7 +179,7 @@ public abstract class Message implements Serializable {
      * @return true if this is a Raft message
      */
     public boolean isRaftMessage() {
-        return type.name().contains("RAFT_");
+        return type != null && type.name().contains("RAFT_");
     }
 
     /**
@@ -185,7 +188,7 @@ public abstract class Message implements Serializable {
      * @return true if this is a KV message
      */
     public boolean isKVMessage() {
-        return type.name().contains("KV_");
+        return type != null && type.name().contains("KV_");
     }
 
     /**
@@ -194,7 +197,7 @@ public abstract class Message implements Serializable {
      * @return true if this is a membership message
      */
     public boolean isMembershipMessage() {
-        return type.name().contains("MEMBERSHIP_");
+        return type != null && type.name().contains("MEMBERSHIP_");
     }
 
     /**

@@ -113,7 +113,7 @@ public class AsyncApplier {
     /**
      * Schedules the apply loop.
      */
-    private void scheduleApply() {
+    public void scheduleApply() {
         if (!running.get() || applying.get()) {
             return;
         }
@@ -183,10 +183,11 @@ public class AsyncApplier {
         long startTime = System.currentTimeMillis();
         boolean success = false;
         String errorMessage = null;
+        byte[] result = null;
 
         try {
             // Apply the entry to the state machine
-            stateMachine.apply(entry);
+            result = stateMachine.apply(entry);
 
             // Update the last applied index
             lastAppliedIndex.set(entry.getIndex());
@@ -221,6 +222,7 @@ public class AsyncApplier {
                                 log.getCommitIndex(), applyTime, errorMessage);
                     }
 
+                    notification.setResult(result);
                     notificationCallback.accept(notification);
                 } catch (Exception e) {
                     LOGGER.log(Level.WARNING, "Failed to send notification", e);

@@ -32,7 +32,7 @@ public class ReadIndexResponseMessage extends RaftMessage {
      */
     public ReadIndexResponseMessage(long term, String groupId, String nodeId,
                                    String readId, long readIndex) {
-        super(term, groupId, nodeId);
+        super(Type.RESPONSE_RAFT_READ_INDEX, term, groupId, nodeId);
         this.readId = readId;
         this.readIndex = readIndex;
         this.success = true;
@@ -50,7 +50,7 @@ public class ReadIndexResponseMessage extends RaftMessage {
      */
     public ReadIndexResponseMessage(long term, String groupId, String nodeId,
                                    String readId, String errorMessage) {
-        super(term, groupId, nodeId);
+        super(Type.RESPONSE_RAFT_READ_INDEX, term, groupId, nodeId);
         this.readId = readId;
         this.readIndex = -1;
         this.success = false;

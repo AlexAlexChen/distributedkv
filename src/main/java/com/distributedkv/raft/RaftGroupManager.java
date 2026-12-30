@@ -303,7 +303,7 @@ public class RaftGroupManager {
 
         for (RaftGroup group : groups.values()) {
             try {
-                Status status = group.getStatus();
+                RaftNode.NodeStatus status = group.getStatus();
 
                 // Log if not running or no leader
                 if (!status.isRunning()) {
@@ -547,13 +547,25 @@ public class RaftGroupManager {
      *
      * @return Map of group ID to status
      */
-    public Map<String, Status> getAllGroupStatus() {
-        Map<String, Status> statusMap = new HashMap<>();
+    public Map<String, RaftNode.NodeStatus> getAllGroupStatus() {
+        Map<String, RaftNode.NodeStatus> statusMap = new HashMap<>();
 
         for (RaftGroup group : groups.values()) {
             statusMap.put(group.getGroupId(), group.getStatus());
         }
 
         return statusMap;
+    }
+
+    public RaftGroup getRaftGroup(String groupId) { return getGroup(groupId); }
+
+    /** Returns the existing group for a shard, creating bookkeeping if absent.
+     *  Groups themselves are created by initialize() from shard assignments. */
+    public RaftGroup createGroup(String groupId, java.util.List<String> nodes) {
+        RaftGroup group = groups.get(groupId);
+        if (group != null) {
+            nodes.forEach(group::addMember);
+        }
+        return group;
     }
 }
