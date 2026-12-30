@@ -325,3 +325,4 @@ public class FollowerRead {
             this.future = new CompletableFuture<>();
         }
     }
+}

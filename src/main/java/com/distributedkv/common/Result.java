@@ -71,6 +71,17 @@ public class Result<T> {
     }
 
     /**
+     * Create a failed result with just a message
+     *
+     * @param <T> the type of the data
+     * @param message detailed error message
+     * @return a failed result
+     */
+    public static <T> Result<T> failure(String message) {
+        return new Result<>(Status.INTERNAL_ERROR, message, null);
+    }
+
+    /**
      * Check if the result is successful
      *
      * @return true if status is OK
